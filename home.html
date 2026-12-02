@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10111a">
+<title>YOUR AAMIR AI Video Studio</title>
+<style>
+:root{color-scheme:dark;--bg:#0c0d14;--panel:#151724;--line:#30364b;--text:#f4f5fb;--muted:#a8aec2;--accent:#8b7cff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif}
+.wrap{max-width:980px;margin:auto;padding:20px 15px}
+.hero,.panel{padding:20px;border:1px solid var(--line);border-radius:18px;background:var(--panel);margin-bottom:16px}
+.brand{color:#41d6b3;font-weight:bold;letter-spacing:4px}
+h1{font-size:30px;margin:8px 0}
+.tabs,.actions{display:flex;gap:9px;flex-wrap:wrap;margin:15px 0}
+button{padding:11px 15px;border:1px solid var(--line);border-radius:10px;background:#24283a;color:white;cursor:pointer;font:inherit}
+.primary{background:var(--accent)}
+input,select,textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:#0f111b;color:white;font:inherit}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:13px}
+label{color:var(--muted);font-size:13px}
+textarea{min-height:110px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.full{grid-column:1/-1}
+.hidden{display:none!important}
+.item{padding:14px;border:1px solid var(--line);border-radius:12px;margin:12px 0}
+.item pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.tag{color:#c9c2ff;font-size:12px}
+.danger{color:#ff8490}
+footer{text-align:center;padding:20px;color:var(--muted)}
+footer a{color:#c6bdff;margin:8px}
+@media(max-width:600px){.grid{grid-template-columns:1fr}.full{grid-column:auto}}
+</style>
+</head>
+<body>
+<main class="wrap">
+
+<header class="hero">
+<div class="brand">YOUR AAMIR</div>
+<h1>AI Video Studio</h1>
+<p>Build and save your AI video editing prompts and ideas.</p>
+</header>
+
+<nav class="tabs">
+<button class="primary" data-tab="builder">Prompt Builder</button>
+<button data-tab="library">Saved Library <span id="count">0</span></button>
+<button data-tab="backup">Backup & Restore</button>
+</nav>
+
+<section id="builder" class="panel">
+<h2>Create Video Prompt</h2>
+<form id="promptForm">
+
+<div class="field">
+<label>Scene / Video Title *</label>
+<input id="title" required maxlength="120" placeholder="Enter video title">
+</div>
+
+<div class="grid">
+<div class="field">
+<label>Category</label>
+<select id="category">
+<option>Cinematic Scene</option>
+<option>Shorts / Reels Hook</option>
+<option>Product / B-Roll</option>
+<option>Voice & Captions</option>
+<option>Future Feature Idea</option>
+</select>
+</div>
+
+<div class="field">
+<label>Aspect Ratio</label>
+<select id="ratio">
+<option>9:16 Vertical</option>
+<option>16:9 Landscape</option>
+<option>1:1 Square</option>
+</select>
+</div>
+
+<div class="field">
+<label>Camera Movement</label>
+<input id="camera" placeholder="Camera movement">
+</div>
+
+<div class="field">
+<label>Lighting</label>
+<input id="lighting" placeholder="Lighting style">
+</div>
+</div>
+
+<div class="field">
+<label>Main Prompt / Idea *</label>
+<textarea id="idea" required placeholder="Write your video idea here"></textarea>
+</div>
+
+<div class="actions">
+<button class="primary" type="submit">Build & Save Prompt</button>
+<button type="button" id="previewBtn">Build Preview</button>
+<button type="reset">Clear Form</button>
+</div>
+</form>
+
+<div id="previewArea" class="hidden">
+<h3>Prompt Preview</h3>
+<pre id="previewText"></pre>
+<button id="copyPreview">Copy Preview</button>
+</div>
+</section>
+
+<section id="library" class="panel hidden">
+<h2>Saved Prompts & Ideas</h2>
+<input id="search" placeholder="Search prompts...">
+<br><br>
+<select id="filter">
+<option value="">All Categories</option>
+</select>
+<div id="savedList"></div>
+</section>
+
+<section id="backup" class="panel hidden">
+<h2>JSON Backup & Restore</h2>
+<button class="primary" id="exportBtn">Export JSON Backup</button>
+<br><br>
+<label>Select JSON Backup File</label>
+<input type="file" id="importFile" accept=".json,application/json">
+<br><br>
+<button id="importBtn">Restore Backup</button>
+<p id="backupStatus"></p>
+</section>
+
+<footer>
+<strong>YOUR AAMIR AI Video Studio</strong>
+<br><br>
+<a href="https://www.tiktok.com/" target="_blank">TikTok</a>
+<a href="https://www.facebook.com/" target="_blank">Facebook</a>
+<p>Created by YOUR AAMIR</p>
+</footer>
+
+</main>
+
+<script>
+(() => {
+'use strict';
+
+const KEY='yourAamirAiVideoStudio.prompts.v1';
+const FORMAT='YOUR_AAMIR_AI_VIDEO_STUDIO_BACKUP';
+const $=id=>document.getElementById(id);
+
+const categories=[
+'Cinematic Scene',
+'Shorts / Reels Hook',
+'Product / B-Roll',
+'Voice & Captions',
+'Future Feature Idea'
+];
+
+let entries=[];
+
+try{
+entries=JSON.parse(localStorage.getItem(KEY)||'[]');
+if(!Array.isArray(entries))entries=[];
+}catch(e){entries=[];}
+
+let currentPreview='';
+
+function save(){
+try{
+localStorage.setItem(KEY,JSON.stringify(entries));
+updateCount();
+return true;
+}catch(e){
+alert('Storage error. Please export your backup.');
+return false;
+}
+}
+
+function updateCount(){
+$('count').textContent=entries.length;
+}
+
+function makePrompt(){
+const title=$('title').value.trim();
+const category=$('category').value;
+const ratio=$('ratio').value;
+const camera=$('camera').value.trim()||'Not specified';
+const lighting=$('lighting').value.trim()||'Not specified';
+const idea=$('idea').value.trim();
+
+if(!title||!idea){
+alert('Title aur Main Idea zaroor likhein.');
+return null;
+}
+
+return {
+title,category,ratio,camera,lighting,idea,
+prompt:`VIDEO TITLE: ${title}
+CATEGORY: ${category}
+ASPECT RATIO: ${ratio}
+CAMERA MOVEMENT: ${camera}
+LIGHTING: ${lighting}
+
+MAIN PROMPT / IDEA:
+${idea}
+
+Create a visually coherent video. Keep the subject, scene details and visual style consistent throughout. Avoid unwanted text, distorted details and abrupt transitions.`
+};
+}
+
+function preview(data){
+currentPreview=data.prompt;
+$('previewText').textContent=currentPreview;
+$('previewArea').classList.remove('hidden');
+}
+
+async function copy(text){
+try{
+if(navigator.clipboard&&window.isSecureContext){
+await navigator.clipboard.writeText(text);
+}else{
+const area=document.createElement('textarea');
+area.value=text;
+document.body.appendChild(area);
+area.select();
+const ok=document.execCommand('copy');
+area.remove();
+if(!ok)throw Error('Copy failed');
+}
+return true;
+}catch(e){
+alert('Copy failed. Please select and copy manually.');
+return false;
+}
+}
+
+function escapeHTML(s){
+return String(s).replace(/[&<>"']/g,c=>({
+'&':'&amp;','<':'&lt;','>':'&gt;',
+'"':'&quot;',"'":'&#39;'
+}[c]));
+}
+
+function render(){
+updateCount();
+
+const selected=$('filter').value;
+$('filter').innerHTML='<option value="">All Categories</option>'+
+categories.map(c=>`<option>${escapeHTML(c)}</option>`).join('');
+$('filter').value=selected;
+
+const q=$('search').value.toLowerCase().trim();
+
+const shown=entries.filter(e=>
+(!selected||e.category===selected)&&
+(!q||(e.title+' '+e.prompt+' '+e.category).toLowerCase().includes(q))
+).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+
+if(!shown.length){
+$('savedList').innerHTML='<p>No saved prompts found.</p>';
+return;
+}
+
+$('savedList').innerHTML=shown.map(e=>`
+<div class="item">
+<h3>${escapeHTML(e.title)}</h3>
+<span class="tag">${escapeHTML(e.category)}</span>
+<pre>${escapeHTML(e.prompt)}</pre>
+<button data-copy="${escapeHTML(e.id)}">Copy</button>
+<button class="danger" data-delete="${escapeHTML(e.id)}">Delete</button>
+</div>
+`).join('');
+}
+
+document.querySelectorAll('[data-tab]').forEach(btn=>{
+btn.addEventListener('click',()=>{
+['builder','library','backup'].forEach(id=>{
+$(id).classList.toggle('hidden',id!==btn.dataset.tab);
+});
+if(btn.dataset.tab==='library')render();
+});
+});
+
+$('promptForm').addEventListener('submit',e=>{
+e.preventDefault();
+const data=makePrompt();
+if(!data)return;
+
+preview(data);
+
+const entry={
+...data,
+id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),
+createdAt:new Date().toISOString()
+};
+
+entries.push(entry);
+
+if(save()){
+alert('Prompt successfully saved!');
+render();
+}
+});
+
+$('previewBtn').addEventListener('click',()=>{
+const data=makePrompt();
+if(data)preview(data);
+});
+
+$('copyPreview').addEventListener('click',async()=>{
+if(currentPreview&&await copy(currentPreview)){
+alert('Prompt copied!');
+}
+});
+
+$('savedList').addEventListener('click',async e=>{
+const copyId=e.target.dataset.copy;
+const deleteId=e.target.dataset.delete;
+
+if(copyId){
+const item=entries.find(x=>x.id===copyId);
+if(item&&await copy(item.prompt))alert('Copied!');
+}
+
+if(deleteId&&confirm('Delete this saved prompt?')){
+const old=entries;
+entries=entries.filter(x=>x.id!==deleteId);
+if(!save())entries=old;
+render();
+}
+});
+
+$('search').addEventListener('input',render);
+$('filter').addEventListener('change',render);
+
+$('exportBtn').addEventListener('click',()=>{
+const backup={
+format:FORMAT,
+version:1,
+app:'YOUR AAMIR AI Video Studio',
+exportedAt:new Date().toISOString(),
+entries
+};
+
+const blob=new Blob([JSON.stringify(backup,null,2)],{
+type:'application/json'
+});
+
+const url=URL.createObjectURL(blob);
+const a=document.createElement('a');
+a.href=url;
+a.download='YOUR-AAMIR-AI-Video-Studio-backup.json';
+a.click();
+URL.revokeObjectURL(url);
+
+$('backupStatus').textContent='Backup export started.';
+});
+
+$('importBtn').addEventListener('click',async()=>{
+const file=$('importFile').files[0];
+
+if(!file){
+alert('Please select a JSON file.');
+return;
+}
+
+try{
+const data=JSON.parse(await file.text());
+
+if(data.format!==FORMAT||data.version!==1||
+!Array.isArray(data.entries)||
+!data.entries.every(e=>
+e&&typeof e.id==='string'&&
+typeof e.title==='string'&&
+typeof e.category==='string'&&
+typeof e.prompt==='string'&&
+typeof e.createdAt==='string'
+)){
+throw Error('Invalid backup file.');
+}
+
+if(!confirm('Restore backup? Current saved prompts will be replaced.'))return;
+
+const old=entries;
+entries=data.entries;
+
+if(!save()){
+entries=old;
+throw Error('Could not save restored data.');
+}
+
+$('backupStatus').textContent='Backup restored successfully!';
+$('importFile').value='';
+render();
+
+}catch(e){
+$('backupStatus').textContent='Restore failed: '+e.message;
+}
+});
+
+updateCount();
+render();
+
+})();
+</script>
+</body>
+</html>
